@@ -1,0 +1,19 @@
+{
+  "name": "digitale-pinterest-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Personal agent: researches Pinterest trends for a topic and drafts affiliate-marketing pin copy for the Digitale Success Kit workflow.",
+  "scripts": {
+    "generate": "tsx src/index.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.120.0",
+    "dotenv": "^17.4.2"
+  },
+  "devDependencies": {
+    "@types/node": "^26.2.0",
+    "tsx": "^4.23.12",
+    "typescript": "^5.9.3"
+  }
+}
