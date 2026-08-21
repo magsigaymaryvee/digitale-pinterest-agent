@@ -1,9 +1,9 @@
 import "dotenv/config";
-import Anthropic from "@anthropic-ai/sdk";
+import { GoogleGenAI } from "@google/genai";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const MODEL = "claude-sonnet-5";
+const MODEL = "gemini-3-flash-preview";
 
 const SYSTEM_PROMPT = `You are the Pinterest content strategist for Digitale's Pinterest
 Affiliate Success Kit. Your job is to draft ready-to-post Pinterest pin copy that
@@ -17,9 +17,11 @@ For every pin you draft, include:
 3. 3-5 relevant hashtags
 4. A one-line image/visual concept (what the pin graphic should show)
 
-Ground your pin ideas in whatever current Pinterest search trends you find via web
-search for the given topic — don't invent trends. If search results are thin, say so
-plainly rather than fabricating popularity claims.`;
+You do not have live web search in this run — base pin ideas on durable, well-known
+search-intent patterns for the topic (the kinds of angles people reliably search
+Pinterest for), not on claims about what's trending "right now." Do not state or imply
+that a topic is currently trending or that you checked current search data — if you'd
+normally cite a trend, phrase it as an evergreen angle instead.`;
 
 function parseArgs(argv: string[]) {
   const args: Record<string, string> = {};
@@ -60,9 +62,9 @@ async function main() {
     return;
   }
 
-  if (!process.env.ANTHROPIC_API_KEY) {
+  if (!process.env.GEMINI_API_KEY) {
     console.error(
-      "ANTHROPIC_API_KEY is not set. Copy .env.example to .env and add your key from console.anthropic.com."
+      "GEMINI_API_KEY is not set. Copy .env.example to .env and add your key from aistudio.google.com."
     );
     process.exitCode = 1;
     return;
@@ -75,31 +77,26 @@ async function main() {
   const userPrompt = [
     `Topic: ${topic}`,
     link ? `Affiliate link / product to reference in CTAs: ${link}` : null,
-    `Research current Pinterest trends for this topic, then draft ${count} distinct pin ideas.`,
+    `Draft ${count} distinct pin ideas for this topic.`,
     `Format the output as a numbered list of pins, each with Title / Description / Hashtags / Visual concept on their own lines.`,
   ]
     .filter(Boolean)
     .join("\n");
 
-  const anthropic = new Anthropic();
+  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
-  console.log(`Researching "${topic}" and drafting ${count} pin ideas...\n`);
+  console.log(`Drafting ${count} pin ideas for "${topic}"...\n`);
 
-  const response = await anthropic.messages.create({
+  const interaction = await ai.interactions.create({
     model: MODEL,
-    max_tokens: 4096,
-    system: SYSTEM_PROMPT,
-    tools: [{ type: "web_search_20260209", name: "web_search", max_uses: 3 }],
-    messages: [{ role: "user", content: userPrompt }],
+    system_instruction: SYSTEM_PROMPT,
+    input: userPrompt,
   });
 
-  const textBlocks = response.content.filter(
-    (block): block is Anthropic.TextBlock => block.type === "text"
-  );
-  const output = textBlocks.map((b) => b.text).join("\n\n");
+  const output = interaction.output_text;
 
-  if (!output.trim()) {
-    console.error("No text content returned. Full response:", JSON.stringify(response, null, 2));
+  if (!output?.trim()) {
+    console.error("No text content returned. Full response:", JSON.stringify(interaction, null, 2));
     process.exitCode = 1;
     return;
   }
